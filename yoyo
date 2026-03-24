@@ -1,0 +1,276 @@
+local UIS = game:GetService("UserInputService")
+local VIM = game:GetService("VirtualInputManager")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+
+local player = Players.LocalPlayer
+
+-- FILE
+local fileName = "myzxc_settings.json"
+local backupFile = "myzxc_settings_backup.json"
+
+-- DEFAULT
+local default = {
+    spam=false,tp=false,
+    pos={0.5,-160,0.5,-110},
+    homes={nil,nil,nil},
+    currentHome=1,
+    delay=3,
+    distance=20,
+    autoReturn=true,
+    antiStuck=true,
+    saved=false,
+
+    theme="Dark",
+    scale=1,
+    uiVisible=true
+}
+
+local data = default
+
+-- LOAD
+local function loadFile(n)
+    if readfile and isfile and isfile(n) then
+        local ok,res=pcall(function()
+            return HttpService:JSONDecode(readfile(n))
+        end)
+        if ok then return res end
+    end
+end
+
+local loaded = loadFile(fileName) or loadFile(backupFile)
+if loaded then
+    for k,v in pairs(default) do
+        data[k]=loaded[k]~=nil and loaded[k] or v
+    end
+end
+
+if not data.saved then
+    data.spam=false
+    data.tp=false
+end
+
+-- SAVE
+local function save()
+    if writefile then
+        local j=HttpService:JSONEncode(data)
+        writefile(fileName,j)
+        writefile(backupFile,j)
+    end
+end
+
+-- CHAR
+local function HRP()
+    return (player.Character or player.CharacterAdded:Wait()):WaitForChild("HumanoidRootPart")
+end
+
+-- THEMES
+local themes={
+    Dark={bg=Color3.fromRGB(20,20,20),btn=Color3.fromRGB(40,40,40)},
+    Blue={bg=Color3.fromRGB(20,30,60),btn=Color3.fromRGB(40,80,160)},
+    Purple={bg=Color3.fromRGB(40,20,60),btn=Color3.fromRGB(120,60,160)}
+}
+
+-- GUI
+local gui=Instance.new("ScreenGui",game.CoreGui)
+local f=Instance.new("Frame",gui)
+f.Size=UDim2.new(0,240*data.scale,0,360*data.scale)
+f.Position=UDim2.new(unpack(data.pos))
+f.BackgroundColor3=themes[data.theme].bg
+f.Visible=data.uiVisible
+f.Active=true
+Instance.new("UICorner",f)
+
+local function btn(y)
+    local b=Instance.new("TextButton",f)
+    b.Size=UDim2.new(1,-10,0.08,-4)
+    b.Position=UDim2.new(0,5,y,0)
+    b.TextScaled=true
+    Instance.new("UICorner",b)
+    return b
+end
+
+local Spam=btn(0)
+local TP=btn(0.08)
+local H1=btn(0.16)
+local H2=btn(0.24)
+local H3=btn(0.32)
+local Switch=btn(0.40)
+local Clear=btn(0.48)
+local Delay=btn(0.56)
+local Dist=btn(0.64)
+local Auto=btn(0.72)
+local Stuck=btn(0.80)
+local SaveBtn=btn(0.88)
+local ThemeBtn=btn(0.96)
+local ScaleBtn=btn(1.04)
+
+local label=Instance.new("TextLabel",f)
+label.Size=UDim2.new(1,-10,0.08,-4)
+label.Position=UDim2.new(0,5,1,-30)
+label.BackgroundTransparency=1
+label.TextScaled=true
+label.TextColor3=Color3.fromRGB(200,200,200)
+
+-- APPLY THEME
+local function applyTheme()
+    local t=themes[data.theme]
+    f.BackgroundColor3=t.bg
+    for _,v in pairs(f:GetChildren()) do
+        if v:IsA("TextButton") then
+            v.BackgroundColor3=t.btn
+        end
+    end
+end
+
+-- UPDATE
+local function update()
+    Spam.Text=data.spam and "SPAM ON" or "SPAM OFF"
+    TP.Text=data.tp and "TP ON" or "TP OFF"
+    H1.Text="SET H1"
+    H2.Text="SET H2"
+    H3.Text="SET H3"
+    Delay.Text="DELAY "..data.delay
+    Dist.Text="DIST "..data.distance
+    Auto.Text="AUTO "..(data.autoReturn and "ON" or "OFF")
+    Stuck.Text="STUCK "..(data.antiStuck and "ON" or "OFF")
+    ThemeBtn.Text="THEME "..data.theme
+    ScaleBtn.Text="SIZE "..string.format("%.1f",data.scale)
+
+    local h=data.homes[data.currentHome]
+    if h then
+        label.Text="H"..data.currentHome.." "..math.floor(h[1]).." "..math.floor(h[2]).." "..math.floor(h[3])
+    else
+        label.Text="NO HOME"
+    end
+
+    applyTheme()
+end
+
+update()
+
+-- BUTTONS
+Spam.MouseButton1Click:Connect(function() data.spam=not data.spam save() update() end)
+TP.MouseButton1Click:Connect(function() data.tp=not data.tp save() update() end)
+
+local function setHome(i)
+    local p=HRP().Position
+    data.homes[i]={p.X,p.Y,p.Z}
+    save() update()
+end
+
+H1.MouseButton1Click:Connect(function() setHome(1) end)
+H2.MouseButton1Click:Connect(function() setHome(2) end)
+H3.MouseButton1Click:Connect(function() setHome(3) end)
+
+Switch.MouseButton1Click:Connect(function()
+    data.currentHome=data.currentHome%3+1 update()
+end)
+
+Clear.MouseButton1Click:Connect(function()
+    data.homes[data.currentHome]=nil save() update()
+end)
+
+Delay.MouseButton1Click:Connect(function()
+    data.delay=data.delay>=10 and 1 or data.delay+1 save() update()
+end)
+
+Dist.MouseButton1Click:Connect(function()
+    data.distance=data.distance>=100 and 10 or data.distance+10 save() update()
+end)
+
+Auto.MouseButton1Click:Connect(function()
+    data.autoReturn=not data.autoReturn save() update()
+end)
+
+Stuck.MouseButton1Click:Connect(function()
+    data.antiStuck=not data.antiStuck save() update()
+end)
+
+SaveBtn.MouseButton1Click:Connect(function()
+    data.saved=true save()
+end)
+
+ThemeBtn.MouseButton1Click:Connect(function()
+    data.theme=(data.theme=="Dark" and "Blue") or (data.theme=="Blue" and "Purple") or "Dark"
+    save() update()
+end)
+
+ScaleBtn.MouseButton1Click:Connect(function()
+    data.scale=data.scale>=1.5 and 0.8 or data.scale+0.1
+    f.Size=UDim2.new(0,240*data.scale,0,360*data.scale)
+    save() update()
+end)
+
+-- CTRL HIDE
+UIS.InputBegan:Connect(function(i,g)
+    if not g and i.KeyCode==Enum.KeyCode.LeftControl then
+        data.uiVisible=not data.uiVisible
+        f.Visible=data.uiVisible
+        save()
+    end
+end)
+
+-- DRAG
+local drag,start,pos
+f.InputBegan:Connect(function(i)
+    if i.UserInputType==Enum.UserInputType.MouseButton1 then
+        drag=true start=i.Position pos=f.Position
+        i.Changed:Connect(function()
+            if i.UserInputState==Enum.UserInputState.End then
+                drag=false
+                data.pos={f.Position.X.Scale,f.Position.X.Offset,f.Position.Y.Scale,f.Position.Y.Offset}
+                save()
+            end
+        end)
+    end
+end)
+
+UIS.InputChanged:Connect(function(i)
+    if drag then
+        local d=i.Position-start
+        f.Position=UDim2.new(pos.X.Scale,pos.X.Offset+d.X,pos.Y.Scale,pos.Y.Offset+d.Y)
+    end
+end)
+
+-- LOOP
+task.spawn(function()
+    local lastPos,stuck= nil,0
+    while true do
+        local hrp=HRP()
+
+        if data.spam then
+            for _,k in pairs({"F","V"}) do
+                VIM:SendKeyEvent(true,k,false,game)
+                VIM:SendKeyEvent(false,k,false,game)
+            end
+        end
+
+        if data.tp then
+            local h=data.homes[data.currentHome]
+            if h then
+                local target=Vector3.new(unpack(h))
+                local dist=(hrp.Position-target).Magnitude
+
+                if data.autoReturn and dist>data.distance then
+                    hrp.CFrame=CFrame.new(target)
+                end
+
+                if data.antiStuck then
+                    if lastPos and (hrp.Position-lastPos).Magnitude<1 then
+                        stuck+=1
+                    else
+                        stuck=0
+                    end
+                    if stuck>=3 then
+                        hrp.CFrame=CFrame.new(target)
+                        stuck=0
+                    end
+                    lastPos=hrp.Position
+                end
+            end
+        end
+
+        task.wait(data.delay)
+    end
+end)
